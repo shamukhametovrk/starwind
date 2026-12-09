@@ -17,7 +17,13 @@ plugins:
         zoom: false
         layers: false
         lightbox: true
-  - swagger-ui-tag
+  - swagger-ui-tag:
+      supportedSubmitMethods: []
+      docExpansion: list
+      filter: true
+      validatorUrl: none
+      extra_css:
+        - stylesheets/swagger-ui.css
 
 extra_css:
   - stylesheets/extra.css
@@ -29,6 +35,12 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+hooks:
+  - hooks/openapi.py
+
+watch:
+  - backend
+
 nav:
   - Главная: index.md
   - Архитектура:
@@ -36,4 +48,6 @@ nav:
       - '[C4] Контейнеры': architecture/c4_containers.md
   - Данные:
       - '[ER] Хранилище авторизации': data/er_auth_storage.md
-      - '[ER] Хранилище интервалов пользования': data/er_usage_intervals.md
+      - '[ER] Хранилище активности': data/er_activity_storage.md
+  - API:
+      - Backend: api/backend.md

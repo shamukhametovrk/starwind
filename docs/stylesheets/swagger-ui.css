@@ -1,0 +1,133 @@
+.swagger-ui .scheme-container {
+  display: none !important;
+}
+
+.swagger-ui {
+  color: #263238;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.swagger-ui .wrapper {
+  max-width: 100%;
+  padding: 0 12px;
+}
+
+.swagger-ui .topbar {
+  display: none;
+}
+
+.swagger-ui .information-container {
+  margin-bottom: 24px;
+}
+
+.swagger-ui .info .title {
+  font-size: 1.7rem;
+  margin: 0 0 8px;
+}
+
+.swagger-ui .info p,
+.swagger-ui .markdown p,
+.swagger-ui .markdown li {
+  line-height: 1.6;
+}
+
+.swagger-ui .opblock-tag {
+  align-items: center;
+  border-bottom: 1px solid #d8dee8;
+  color: #263238;
+  display: flex;
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin: 24px 0 12px;
+  padding: 0 8px 10px;
+}
+
+.swagger-ui .opblock-tag small {
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.swagger-ui .opblock {
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  box-shadow: none;
+  margin: 0 0 12px;
+  overflow: hidden;
+}
+
+.swagger-ui .opblock .opblock-summary {
+  padding: 10px 12px;
+}
+
+.swagger-ui .opblock .opblock-summary-description {
+  color: #263238;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.swagger-ui .opblock .opblock-summary-path {
+  font-size: 0.9rem;
+}
+
+.swagger-ui .opblock-summary-operation-id {
+  display: none;
+}
+
+.swagger-ui .opblock-body {
+  border-top: 1px solid #e2e8f0;
+}
+
+.swagger-ui .opblock-description-wrapper,
+.swagger-ui .opblock-section-header {
+  padding: 14px 18px;
+}
+
+.swagger-ui .opblock-section-header {
+  background: #f7f9fc;
+}
+
+.swagger-ui table thead tr th,
+.swagger-ui table thead tr td {
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.swagger-ui .parameters-col_description,
+.swagger-ui .response-col_description {
+  width: 58%;
+}
+
+.swagger-ui .parameter__name,
+.swagger-ui .parameter__type,
+.swagger-ui .response-col_status {
+  white-space: nowrap;
+}
+
+.swagger-ui .model-box,
+.swagger-ui .highlight-code {
+  border-radius: 6px;
+}
+
+.swagger-ui pre,
+.swagger-ui code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .swagger-ui .wrapper {
+    padding: 0 4px;
+  }
+
+  .swagger-ui .parameters-col_description,
+  .swagger-ui .response-col_description {
+    width: auto;
+  }
+
+  .swagger-ui .opblock .opblock-summary {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

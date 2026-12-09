@@ -1,0 +1,518 @@
+openapi: 3.1.0
+info:
+  title: Backend API
+  version: 0.1.0
+  description: |
+    HTTP API Starwind: настройка учётной записи, управление сессиями,
+    приём и чтение интервалов активности.
+servers:
+  - url: /api/v1
+    description: API v1
+tags:
+  - name: Сервис
+    description: Проверка доступности
+  - name: Авторизация
+    description: Первичная настройка, вход и управление сессиями
+  - name: Активность
+    description: Приём и чтение исходных интервалов активности
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Сервис]
+      summary: Проверить доступность API
+      security: []
+      responses:
+        '200':
+          description: Сервис доступен
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+
+  /auth/setup:
+    post:
+      operationId: setupOwnerAccount
+      tags: [Авторизация]
+      summary: Задать пароль при первом запуске
+      description: >-
+        Доступен только до создания единственной учётной записи. После настройки сразу создаёт сессию.
+        Для клиента-сборщика передаётся постоянный device_id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionStartRequest'
+      responses:
+        '201':
+          description: Пароль установлен, сессия создана
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionCreated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/sessions:
+    post:
+      operationId: createSession
+      tags: [Авторизация]
+      summary: Войти по паролю и создать сессию
+      description: >-
+        Вход выполняется только по паролю. Web получает токен в cookie; остальные клиенты — в теле ответа.
+        Для клиента-сборщика передаётся постоянный device_id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionStartRequest'
+      responses:
+        '201':
+          description: Сессия создана
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionCreated'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/sessions/current:
+    delete:
+      operationId: revokeCurrentSession
+      tags: [Авторизация]
+      summary: Завершить текущую сессию
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      responses:
+        '204':
+          description: Сессия отозвана
+          headers:
+            Set-Cookie:
+              description: Очищает cookie, если использовалась cookie-аутентификация
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/password:
+    put:
+      operationId: changePassword
+      tags: [Авторизация]
+      summary: Изменить пароль
+      description: После смены пароля все активные сессии отзываются.
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password:
+                  type: string
+                  format: password
+                new_password:
+                  type: string
+                  format: password
+      responses:
+        '204':
+          description: Пароль изменён, все сессии отозваны
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /activity-intervals/batch:
+    post:
+      operationId: ingestActivityIntervals
+      tags: [Активность]
+      summary: Передать интервалы активности
+      description: |
+        Правила приёма:
+
+        - `received_at` выставляет сервер.
+        - Повтор с тем же `interval_id` и содержимым не создаёт вторую логическую запись.
+        - Повторное использование `interval_id` с другими данными отклоняет весь пакет с `409`.
+        - `source` должен соответствовать типу клиента, а `device_id` события — сессии.
+        - Пакет проверяется целиком до записи: при ошибке не принимается ни одно событие.
+      security:
+        - sessionBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/ActivityIntervalInput'
+      responses:
+        '200':
+          description: Пакет принят; повторы учтены как дубликаты
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted_count, duplicate_count]
+                properties:
+                  accepted_count:
+                    type: integer
+                    minimum: 0
+                    description: Число новых логических интервалов, принятых из пакета.
+                  duplicate_count:
+                    type: integer
+                    minimum: 0
+                    description: Число уже принятых интервалов с тем же interval_id и содержимым.
+        '400':
+          $ref: '#/components/responses/InvalidEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/IntervalIdConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /activity-intervals:
+    get:
+      operationId: listActivityIntervals
+      tags: [Активность]
+      summary: Получить интервалы активности
+      description: |
+        Возвращает исходные интервалы за заданный временной диапазон.
+
+        Правила выборки:
+
+        - Диапазон полуоткрытый: `[from, to)`. Выбираются интервалы, где `started_at < to` и `ended_at > from`.
+        - `from` должен быть раньше `to`; даты принимаются в RFC 3339 и приводятся к UTC.
+        - В ответе остаются исходные `started_at` и `ended_at`; интервал не обрезается по границам диапазона.
+        - Интервалы разных устройств не объединяются и могут пересекаться.
+        - Сортировка: `started_at`, затем `interval_id`, по возрастанию.
+        - Для следующей страницы передавайте `next_cursor` и те же фильтры. Новые поступившие записи могут потребовать начать чтение заново.
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: device_id
+          in: query
+          required: false
+          description: Оставить интервалы указанного устройства.
+          schema:
+            type: string
+            format: uuid
+        - name: source
+          in: query
+          required: false
+          description: Оставить интервалы указанного источника.
+          schema:
+            $ref: '#/components/schemas/ActivitySource'
+        - name: target_type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/TargetType'
+        - name: target_id
+          in: query
+          required: false
+          description: Точное совпадение идентификатора приложения или сайта.
+          schema:
+            type: string
+        - name: end_reason
+          in: query
+          required: false
+          description: Оставить интервалы с указанной причиной завершения.
+          schema:
+            $ref: '#/components/schemas/EndReason'
+        - name: limit
+          in: query
+          required: false
+          description: Максимальное число записей в ответе.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: cursor
+          in: query
+          required: false
+          description: Курсор из next_cursor предыдущего ответа; используется вместе с теми же фильтрами.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Страница исходных интервалов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityIntervalsPage'
+        '400':
+          description: Некорректный курсор
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: starwind_session
+      description: Сессионная cookie для браузерного веб-клиента. Бессрочна до 90 дней бездействия; срок продлевается при защищённых запросах.
+    sessionBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque session token
+      description: Сессионный токен для Android, расширения браузера и Windows-агента. Бессрочен до 90 дней бездействия; срок продлевается при защищённых запросах.
+  headers:
+    SessionCookie:
+      description: Для web содержит HttpOnly cookie; Secure применяется при HTTPS, SameSite=Lax. Сессия истекает после 90 дней бездействия, а защищённые запросы продлевают срок.
+      schema:
+        type: string
+  schemas:
+    SessionStartRequest:
+      type: object
+      required: [password, client_type]
+      allOf:
+        - if:
+            properties:
+              client_type:
+                enum: [android, browser_extension, windows_agent]
+          then:
+            required: [device_id]
+      properties:
+        password:
+          type: string
+          format: password
+        client_type:
+          type: string
+          enum: [web, android, browser_extension, windows_agent]
+        device_id:
+          type: string
+          format: uuid
+          description: Обязателен для клиента-сборщика. Постоянный ID устройства; расширение браузера и Windows-агент на одном ПК используют общий ID.
+    SessionCreated:
+      type: object
+      required: [session_id]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        session_token:
+          type: string
+          description: Возвращается только клиентам, отличным от web
+    ActivityIntervalInput:
+      type: object
+      additionalProperties: false
+      required:
+        - interval_id
+        - device_id
+        - source
+        - target_type
+        - target_id
+        - measurement_basis
+        - started_at
+        - ended_at
+        - end_reason
+      properties:
+        interval_id:
+          type: string
+          format: uuid
+          description: Логический ID интервала и ключ распознавания повторной отправки; при повторе клиент сохраняет ID и содержимое события.
+        device_id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/ActivitySource'
+        target_type:
+          $ref: '#/components/schemas/TargetType'
+        target_id:
+          type: string
+          description: Android package name, Windows app ID либо hostname сайта в нижнем регистре; для сайта URL-путь не включается, поддомены сохраняются.
+        measurement_basis:
+          type: string
+          enum:
+            - android_app_foreground
+            - active_tab_in_focused_window
+            - windows_foreground_process
+          description: >-
+            Должно соответствовать сочетанию source и target_type:
+            android + application = android_app_foreground;
+            browser_extension + website = active_tab_in_focused_window;
+            windows_agent + application = windows_foreground_process.
+        started_at:
+          type: string
+          format: date-time
+          description: Начало интервала; должно быть раньше ended_at. Передаётся с часовым поясом и сохраняется в UTC.
+        ended_at:
+          type: string
+          format: date-time
+          description: Конец интервала. Передаётся с часовым поясом и сохраняется в UTC.
+        end_reason:
+          $ref: '#/components/schemas/EndReason'
+    ActivityInterval:
+      type: object
+      additionalProperties: false
+      required:
+        - interval_id
+        - device_id
+        - source
+        - target_type
+        - target_id
+        - measurement_basis
+        - started_at
+        - ended_at
+        - end_reason
+        - received_at
+      properties:
+        interval_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/ActivitySource'
+        target_type:
+          $ref: '#/components/schemas/TargetType'
+        target_id:
+          type: string
+        measurement_basis:
+          type: string
+          enum: [android_app_foreground, active_tab_in_focused_window, windows_foreground_process]
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        end_reason:
+          $ref: '#/components/schemas/EndReason'
+        received_at:
+          type: string
+          format: date-time
+          description: Время получения записи сервером в UTC.
+    ActivityIntervalsPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityInterval'
+        next_cursor:
+          type: [string, 'null']
+          description: Курсор следующей страницы или null, если записей больше нет.
+    ActivitySource:
+      type: string
+      enum: [android, browser_extension, windows_agent]
+    EndReason:
+      type: string
+      enum:
+        - target_changed
+        - target_closed
+        - browser_closed
+        - focus_lost
+        - idle_timeout
+        - screen_off
+        - device_locked
+        - system_sleep
+        - session_ended
+        - collector_stopped
+        - permission_revoked
+        - collector_recovered
+        - unknown
+    TargetType:
+      type: string
+      enum: [application, website]
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  responses:
+    Unauthorized:
+      description: Сессия отсутствует, истекла или отозвана
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Учётная запись уже создана
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Ошибка валидации запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InvalidEvent:
+      description: Несовпадение source, target_type и measurement_basis либо source/device_id не соответствует сессии клиента
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Превышено допустимое число попыток
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    IntervalIdConflict:
+      description: interval_id уже использован для события с другим содержимым; пакет отклонён целиком
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
