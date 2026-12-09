@@ -1,0 +1,4 @@
+mkdocs
+mkdocs-drawio
+mkdocs-swagger-ui-tag
+mkdocs-material

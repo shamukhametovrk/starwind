@@ -1,0 +1,24 @@
+.md-typeset .mxgraph {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.md-typeset .mxgraph > iframe,
+.md-typeset .mxgraph > svg,
+.md-typeset .mxgraph > img {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.md-typeset .mermaid {
+  text-align: center;
+}
+
+.md-typeset .mermaid > svg {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}

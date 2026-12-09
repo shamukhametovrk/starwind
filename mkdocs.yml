@@ -1,0 +1,39 @@
+site_name: Starwind
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  features:
+    - navigation.expand
+
+plugins:
+  - search
+  - drawio:
+      lightbox: true
+      toolbar:
+        pages: false
+        tags: false
+        zoom: false
+        layers: false
+        lightbox: true
+  - swagger-ui-tag
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Главная: index.md
+  - Архитектура:
+      - '[C4] Контекст': architecture/c4_context.md
+      - '[C4] Контейнеры': architecture/c4_containers.md
+  - Данные:
+      - '[ER] Хранилище авторизации': data/er_auth_storage.md
+      - '[ER] Хранилище интервалов пользования': data/er_usage_intervals.md
