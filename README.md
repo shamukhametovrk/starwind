@@ -1,1 +1,3 @@
-# starwind
+# Starwind
+
+[Документация](docs/index.md)

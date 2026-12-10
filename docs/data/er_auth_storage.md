@@ -25,16 +25,14 @@ erDiagram
     }
 ```
 
-### Учётная запись
+## Поля
 
-В `OWNER_ACCOUNT` одна запись с `owner_id = 1`. Пароль хранится только как хеш.
+- `password_hash` — хеш пароля учётной записи.
+- `token_hash` — хеш токена сессии.
 
-### Токен и клиент
+## Ограничения
 
-Для каждого клиента создаётся сессия. `client_type`: `web`, `android`, `browser_extension` или `windows_agent`. В БД хранится только хеш случайного токена. Веб-клиент передаёт его в cookie, остальные — как Bearer-токен.
-
-### Срок и отзыв сессии
-
-Сессия активна, если `revoked_at IS NULL` и `expires_at` ещё не наступил. После успешного защищённого запроса обновляются `last_used_at` и `expires_at` (`текущее время + 90 дней`). Выход отзывает текущую сессию, смена пароля — все сессии.
-
-Времена хранятся в UTC. `device_id` и `revoked_at` могут быть `NULL`.
+- В `OWNER_ACCOUNT` одна запись с `owner_id = 1`.
+- `client_type`: `web`, `android`, `browser_extension` или `windows_agent`.
+- Времена хранятся в UTC.
+- `device_id` и `revoked_at` могут быть `NULL`.

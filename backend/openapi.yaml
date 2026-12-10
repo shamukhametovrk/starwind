@@ -41,25 +41,18 @@ paths:
       tags: [Авторизация]
       summary: Задать пароль при первом запуске
       description: >-
-        Доступен только до создания единственной учётной записи. После настройки сразу создаёт сессию.
-        Для клиента-сборщика передаётся постоянный device_id.
+        Одноразово создаёт единственную учётную запись и задаёт ей пароль.
+        Для входа после настройки используйте POST /auth/sessions.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SessionStartRequest'
+              $ref: '#/components/schemas/InitialSetupRequest'
       responses:
         '201':
-          description: Пароль установлен, сессия создана
-          headers:
-            Set-Cookie:
-              $ref: '#/components/headers/SessionCookie'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SessionCreated'
+          description: Учётная запись создана, пароль установлен
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -73,8 +66,11 @@ paths:
       tags: [Авторизация]
       summary: Войти по паролю и создать сессию
       description: >-
-        Вход выполняется только по паролю. Web получает токен в cookie; остальные клиенты — в теле ответа.
-        Для клиента-сборщика передаётся постоянный device_id.
+        После первичной настройки каждый клиент создаёт собственную сессию по паролю,
+        указывая client_type. Веб-клиент получает токен в cookie; остальные клиенты — в теле ответа.
+        Для сборщика при входе также передаётся постоянный device_id.
+        Сессия истекает после 90 дней бездействия; успешный защищённый запрос продлевает
+        её срок на 90 дней от текущего времени.
       security: []
       requestBody:
         required: true
@@ -94,6 +90,7 @@ paths:
                 $ref: '#/components/schemas/SessionCreated'
         '401':
           $ref: '#/components/responses/Unauthorized'
+          description: Неверный пароль
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
@@ -136,16 +133,15 @@ paths:
               required: [current_password, new_password]
               properties:
                 current_password:
-                  type: string
-                  format: password
+                  $ref: '#/components/schemas/Password'
                 new_password:
-                  type: string
-                  format: password
+                  $ref: '#/components/schemas/Password'
       responses:
         '204':
           description: Пароль изменён, все сессии отозваны
         '401':
           $ref: '#/components/responses/Unauthorized'
+          description: Неверный текущий пароль либо сессия отсутствует, истекла или отозвана
         '422':
           $ref: '#/components/responses/ValidationError'
 
@@ -155,13 +151,22 @@ paths:
       tags: [Активность]
       summary: Передать интервалы активности
       description: |
-        Правила приёма:
+        Клиент сохраняет события в локальной очереди с неизменёнными ID и значениями всех полей до подтверждения приёма.
 
-        - `received_at` выставляет сервер.
-        - Повтор с тем же `interval_id` и содержимым не создаёт вторую логическую запись.
-        - Повторное использование `interval_id` с другими данными отклоняет весь пакет с `409`.
-        - `source` должен соответствовать типу клиента, а `device_id` события — сессии.
-        - Пакет проверяется целиком до записи: при ошибке не принимается ни одно событие.
+        Гарантии приёма:
+
+        - Пакет содержит от 1 до 500 событий. Авторизация и проверка всех событий выполняются до начала записи.
+        - `204` подтверждает, что все события пакета сохранены в ClickHouse и доступны через GET /activity-intervals с подходящими фильтрами. Только после этого клиент может удалить их из локальной очереди. Подтверждение постановки в фоновую очередь не считается успешным приёмом.
+        - При `400`, `401` или `422` этот запрос не записывает ни одного события. События, принятые ранее, сохраняются.
+        - При `5xx`, тайм-ауте или потере ответа результат неизвестен: пакет мог быть записан полностью, частично или не записан вовсе. Клиент сохраняет весь неподтверждённый пакет и повторяет отправку с прежними ID и значениями всех полей событий. Атомарность записи при сбое не гарантируется.
+
+        Гарантии повторной отправки:
+
+        - Клиент создаёт `interval_id` один раз на интервал. Повтор с тем же ID и неизменёнными значениями всех полей допустим как внутри одного пакета, так и в разных запросах.
+        - Повторы представляют одну логическую запись при чтении, в том числе сразу после `204`; ожидать фоновой дедупликации не требуется. Пакет, содержащий только повторы или смесь новых событий и повторов, подтверждается тем же `204`.
+        - Отправка другого содержимого под прежним `interval_id` нарушает контракт. Проверка такого конфликта и ответ `409` не предусмотрены; результат чтения для такого ID не определён.
+
+        `received_at` выставляет сервер; при повторной доставке это поле может измениться и не обозначает обязательно первый или последний приём. `source` должен соответствовать типу клиента, а `device_id` события — сессии.
       security:
         - sessionBearer: []
       requestBody:
@@ -175,33 +180,28 @@ paths:
                 events:
                   type: array
                   minItems: 1
+                  maxItems: 500
+                  description: От 1 до 500 событий в одном пакете.
                   items:
                     $ref: '#/components/schemas/ActivityIntervalInput'
       responses:
-        '200':
-          description: Пакет принят; повторы учтены как дубликаты
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [accepted_count, duplicate_count]
-                properties:
-                  accepted_count:
-                    type: integer
-                    minimum: 0
-                    description: Число новых логических интервалов, принятых из пакета.
-                  duplicate_count:
-                    type: integer
-                    minimum: 0
-                    description: Число уже принятых интервалов с тем же interval_id и содержимым.
+        '204':
+          description: Все события пакета сохранены и доступны для чтения без логических дублей; клиент может удалить пакет из локальной очереди
         '400':
           $ref: '#/components/responses/InvalidEvent'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '409':
-          $ref: '#/components/responses/IntervalIdConflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '5XX':
+          description: >-
+            Сбой при обработке пакета. Результат записи неизвестен: пакет мог быть
+            записан полностью, частично или не записан вовсе. Клиент сохраняет пакет и повторяет
+            отправку с прежними interval_id и значениями всех полей событий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /activity-intervals:
     get:
@@ -217,6 +217,7 @@ paths:
         - `from` должен быть раньше `to`; даты принимаются в RFC 3339 и приводятся к UTC.
         - В ответе остаются исходные `started_at` и `ended_at`; интервал не обрезается по границам диапазона.
         - Интервалы разных устройств не объединяются и могут пересекаться.
+        - Повторы события с тем же `interval_id` и неизменённым содержимым возвращаются как одна логическая запись, в том числе сразу после подтверждения приёма. `received_at` при повторной доставке может измениться.
         - Сортировка: `started_at`, затем `interval_id`, по возрастанию.
         - Для следующей страницы передавайте `next_cursor` и те же фильтры. Новые поступившие записи могут потребовать начать чтение заново.
       security:
@@ -304,18 +305,33 @@ components:
       type: apiKey
       in: cookie
       name: starwind_session
-      description: Сессионная cookie для браузерного веб-клиента. Бессрочна до 90 дней бездействия; срок продлевается при защищённых запросах.
+      description: Сессионная cookie веб-клиента, полученная при входе через POST /auth/sessions.
     sessionBearer:
       type: http
       scheme: bearer
       bearerFormat: opaque session token
-      description: Сессионный токен для Android, расширения браузера и Windows-агента. Бессрочен до 90 дней бездействия; срок продлевается при защищённых запросах.
+      description: Сессионный токен Android-приложения, расширения браузера или Windows-агента, полученный при входе через POST /auth/sessions.
   headers:
     SessionCookie:
-      description: Для web содержит HttpOnly cookie; Secure применяется при HTTPS, SameSite=Lax. Сессия истекает после 90 дней бездействия, а защищённые запросы продлевают срок.
+      description: Для веб-клиента содержит HttpOnly cookie; Secure применяется при HTTPS, SameSite=Lax.
       schema:
         type: string
   schemas:
+    Password:
+      type: string
+      format: password
+      minLength: 15
+      maxLength: 128
+      description: >-
+        От 15 до 128 кодовых точек Unicode. Пробелы и любые символы допустимы;
+        требований к составу пароля нет.
+    InitialSetupRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          $ref: '#/components/schemas/Password'
     SessionStartRequest:
       type: object
       required: [password, client_type]
@@ -328,8 +344,7 @@ components:
             required: [device_id]
       properties:
         password:
-          type: string
-          format: password
+          $ref: '#/components/schemas/Password'
         client_type:
           type: string
           enum: [web, android, browser_extension, windows_agent]
@@ -346,7 +361,7 @@ components:
           format: uuid
         session_token:
           type: string
-          description: Возвращается только клиентам, отличным от web
+          description: Обязателен в ответе для сборщика; для веб-клиента не возвращается, токен передаётся в cookie.
     ActivityIntervalInput:
       type: object
       additionalProperties: false
@@ -364,7 +379,7 @@ components:
         interval_id:
           type: string
           format: uuid
-          description: Логический ID интервала и ключ распознавания повторной отправки; при повторе клиент сохраняет ID и содержимое события.
+          description: Логический UUIDv4 интервала; при повторе клиент сохраняет ID и значения всех полей события. Такие повторы возвращаются как одна логическая запись. Другие данные под тем же ID не поддерживаются.
         device_id:
           type: string
           format: uuid
@@ -374,6 +389,8 @@ components:
           $ref: '#/components/schemas/TargetType'
         target_id:
           type: string
+          minLength: 1
+          maxLength: 255
           description: Android package name, Windows app ID либо hostname сайта в нижнем регистре; для сайта URL-путь не включается, поддомены сохраняются.
         measurement_basis:
           type: string
@@ -414,6 +431,7 @@ components:
         interval_id:
           type: string
           format: uuid
+          description: Логический UUIDv4 интервала.
         device_id:
           type: string
           format: uuid
@@ -423,6 +441,8 @@ components:
           $ref: '#/components/schemas/TargetType'
         target_id:
           type: string
+          minLength: 1
+          maxLength: 255
         measurement_basis:
           type: string
           enum: [android_app_foreground, active_tab_in_focused_window, windows_foreground_process]
@@ -437,7 +457,7 @@ components:
         received_at:
           type: string
           format: date-time
-          description: Время получения записи сервером в UTC.
+          description: Время одного из приёмов события сервером в UTC. При повторной доставке может измениться; не гарантируется время первого или последнего приёма. Не используется как идентификатор события или курсор чтения.
     ActivityIntervalsPage:
       type: object
       required: [items, next_cursor]
@@ -506,12 +526,6 @@ components:
             $ref: '#/components/schemas/Error'
     TooManyRequests:
       description: Превышено допустимое число попыток
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    IntervalIdConflict:
-      description: interval_id уже использован для события с другим содержимым; пакет отклонён целиком
       content:
         application/json:
           schema:

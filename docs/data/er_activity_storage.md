@@ -18,7 +18,21 @@ erDiagram
     }
 ```
 
-### Допустимые сочетания
+## Поля
+
+- `interval_id` — логический UUIDv4 события.
+- `device_id` — постоянный UUID устройства.
+- `target_id` — Android package name, Windows app ID или hostname сайта в нижнем регистре. Для сайта URL-путь не включается, поддомены сохраняются.
+- `started_at` и `ended_at` — время начала и конца интервала.
+- `received_at` — время одного из приёмов события сервером.
+
+## Ограничения
+
+- Времена хранятся в UTC.
+- `started_at < ended_at`.
+- Интервалы с разных устройств независимы и могут пересекаться.
+
+Допустимые сочетания источника, типа объекта и способа измерения:
 
 | `source` | `target_type` | `measurement_basis` |
 | --- | --- | --- |
@@ -26,19 +40,7 @@ erDiagram
 | `browser_extension` | `website` | `active_tab_in_focused_window` |
 | `windows_agent` | `application` | `windows_foreground_process` |
 
-### Идентификаторы
-
-- `interval_id` — логический UUID; при повторной отправке сохраняется тот же ID.
-- `device_id` — постоянный ID устройства. Расширение браузера и Windows-агент на одном ПК используют общий ID.
-
-### Объект и время
-
-- `target_id` — Android package name, Windows app ID или hostname сайта в нижнем регистре. Для сайта URL-путь не включается, поддомены сохраняются.
-- `started_at` и `ended_at` — время начала и конца в UTC; `started_at < ended_at`.
-- `received_at` — время получения записи сервером в UTC.
-- Интервалы с разных устройств независимы и могут пересекаться.
-
-### Причины завершения
+Причина завершения `end_reason` принимает одно из значений:
 
 - `target_changed` · `target_closed` · `browser_closed` · `focus_lost`
 - `idle_timeout` · `screen_off` · `device_locked` · `system_sleep`
