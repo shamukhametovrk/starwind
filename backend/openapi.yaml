@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Backend API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    HTTP API Starwind: настройка учётной записи, управление сессиями,
+    HTTP API Starwind: вход, управление сессиями и смена пароля,
     приём и чтение интервалов активности.
 servers:
   - url: /api/v1
@@ -12,7 +12,9 @@ tags:
   - name: Сервис
     description: Проверка доступности
   - name: Авторизация
-    description: Первичная настройка, вход и управление сессиями
+    description: >-
+      Вход, управление сессиями и смена пароля.
+      Учётная запись создаётся при развёртывании.
   - name: Активность
     description: Приём и чтение исходных интервалов активности
 paths:
@@ -35,38 +37,13 @@ paths:
                     type: string
                     const: ok
 
-  /auth/setup:
-    post:
-      operationId: setupOwnerAccount
-      tags: [Авторизация]
-      summary: Задать пароль при первом запуске
-      description: >-
-        Одноразово создаёт единственную учётную запись и задаёт ей пароль.
-        Для входа после настройки используйте POST /auth/sessions.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InitialSetupRequest'
-      responses:
-        '201':
-          description: Учётная запись создана, пароль установлен
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-
   /auth/sessions:
     post:
       operationId: createSession
       tags: [Авторизация]
       summary: Войти по паролю и создать сессию
       description: >-
-        После первичной настройки каждый клиент создаёт собственную сессию по паролю,
+        Каждый клиент создаёт собственную сессию по паролю,
         указывая client_type. Веб-клиент получает токен в cookie; остальные клиенты — в теле ответа.
         Для сборщика при входе также передаётся постоянный device_id.
         Сессия истекает после 90 дней бездействия; успешный защищённый запрос продлевает
@@ -325,13 +302,6 @@ components:
       description: >-
         От 15 до 128 кодовых точек Unicode. Пробелы и любые символы допустимы;
         требований к составу пароля нет.
-    InitialSetupRequest:
-      type: object
-      additionalProperties: false
-      required: [password]
-      properties:
-        password:
-          $ref: '#/components/schemas/Password'
     SessionStartRequest:
       type: object
       required: [password, client_type]
@@ -502,12 +472,6 @@ components:
   responses:
     Unauthorized:
       description: Сессия отсутствует, истекла или отозвана
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Conflict:
-      description: Учётная запись уже создана
       content:
         application/json:
           schema:
