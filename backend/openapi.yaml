@@ -45,7 +45,9 @@ paths:
       description: >-
         Каждый клиент создаёт собственную сессию по паролю,
         указывая client_type. Веб-клиент получает токен в cookie; остальные клиенты — в теле ответа.
-        Для сборщика при входе также передаётся постоянный device_id.
+        Для сборщика при входе также передаётся постоянный device_id экземпляра сборщика.
+        Каждый экземпляр сборщика создаёт собственный ID и сохраняет его между сессиями;
+        Windows-агент и расширение браузера на одном ПК используют разные ID.
         Сессия истекает после 90 дней бездействия; успешный защищённый запрос продлевает
         её срок на 90 дней от текущего времени.
       security: []
@@ -64,7 +66,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionCreated'
+                oneOf:
+                  - $ref: '#/components/schemas/WebSessionCreated'
+                  - $ref: '#/components/schemas/CollectorSessionCreated'
         '401':
           $ref: '#/components/responses/Unauthorized'
           description: Неверный пароль
@@ -193,7 +197,7 @@ paths:
         - Диапазон полуоткрытый: `[from, to)`. Выбираются интервалы, где `started_at < to` и `ended_at > from`.
         - `from` должен быть раньше `to`; даты принимаются в RFC 3339 и приводятся к UTC.
         - В ответе остаются исходные `started_at` и `ended_at`; интервал не обрезается по границам диапазона.
-        - Интервалы разных устройств не объединяются и могут пересекаться.
+        - Интервалы разных экземпляров сборщиков не объединяются и могут пересекаться, в том числе на одном устройстве.
         - Повторы события с тем же `interval_id` и неизменённым содержимым возвращаются как одна логическая запись, в том числе сразу после подтверждения приёма. `received_at` при повторной доставке может измениться.
         - Сортировка: `started_at`, затем `interval_id`, по возрастанию.
         - Для следующей страницы передавайте `next_cursor` и те же фильтры. Новые поступившие записи могут потребовать начать чтение заново.
@@ -216,7 +220,7 @@ paths:
         - name: device_id
           in: query
           required: false
-          description: Оставить интервалы указанного устройства.
+          description: Оставить интервалы указанного экземпляра сборщика по его device_id.
           schema:
             type: string
             format: uuid
@@ -321,17 +325,40 @@ components:
         device_id:
           type: string
           format: uuid
-          description: Обязателен для клиента-сборщика. Постоянный ID устройства; расширение браузера и Windows-агент на одном ПК используют общий ID.
+          description: >-
+            Обязателен для клиента-сборщика. Постоянный UUID экземпляра сборщика,
+            созданный им самостоятельно и сохраняемый между сессиями.
+            Windows-агент и расширение браузера на одном ПК используют разные ID.
     SessionCreated:
+      oneOf:
+        - $ref: '#/components/schemas/WebSessionCreated'
+        - $ref: '#/components/schemas/CollectorSessionCreated'
+      description: >-
+        Для client_type=web возвращается WebSessionCreated и токен передаётся
+        только в cookie. Для клиента-сборщика возвращается CollectorSessionCreated
+        с обязательным session_token в теле ответа.
+    WebSessionCreated:
       type: object
+      additionalProperties: false
       required: [session_id]
+      not:
+        required: [session_token]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+    CollectorSessionCreated:
+      type: object
+      additionalProperties: false
+      required: [session_id, session_token]
       properties:
         session_id:
           type: string
           format: uuid
         session_token:
           type: string
-          description: Обязателен в ответе для сборщика; для веб-клиента не возвращается, токен передаётся в cookie.
+          minLength: 1
+          description: Сессионный токен клиента-сборщика.
     ActivityIntervalInput:
       type: object
       additionalProperties: false
@@ -353,6 +380,7 @@ components:
         device_id:
           type: string
           format: uuid
+          description: Постоянный UUID экземпляра сборщика; должен совпадать с device_id его сессии.
         source:
           $ref: '#/components/schemas/ActivitySource'
         target_type:
@@ -383,6 +411,28 @@ components:
           description: Конец интервала. Передаётся с часовым поясом и сохраняется в UTC.
         end_reason:
           $ref: '#/components/schemas/EndReason'
+      allOf:
+        - if:
+            properties:
+              source: { const: android }
+          then:
+            properties:
+              target_type: { const: application }
+              measurement_basis: { const: android_app_foreground }
+        - if:
+            properties:
+              source: { const: browser_extension }
+          then:
+            properties:
+              target_type: { const: website }
+              measurement_basis: { const: active_tab_in_focused_window }
+        - if:
+            properties:
+              source: { const: windows_agent }
+          then:
+            properties:
+              target_type: { const: application }
+              measurement_basis: { const: windows_foreground_process }
     ActivityInterval:
       type: object
       additionalProperties: false
@@ -405,6 +455,7 @@ components:
         device_id:
           type: string
           format: uuid
+          description: Постоянный UUID экземпляра сборщика, передавшего интервал.
         source:
           $ref: '#/components/schemas/ActivitySource'
         target_type:
@@ -428,6 +479,28 @@ components:
           type: string
           format: date-time
           description: Время одного из приёмов события сервером в UTC. При повторной доставке может измениться; не гарантируется время первого или последнего приёма. Не используется как идентификатор события или курсор чтения.
+      allOf:
+        - if:
+            properties:
+              source: { const: android }
+          then:
+            properties:
+              target_type: { const: application }
+              measurement_basis: { const: android_app_foreground }
+        - if:
+            properties:
+              source: { const: browser_extension }
+          then:
+            properties:
+              target_type: { const: website }
+              measurement_basis: { const: active_tab_in_focused_window }
+        - if:
+            properties:
+              source: { const: windows_agent }
+          then:
+            properties:
+              target_type: { const: application }
+              measurement_basis: { const: windows_foreground_process }
     ActivityIntervalsPage:
       type: object
       required: [items, next_cursor]
