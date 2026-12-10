@@ -6,7 +6,7 @@ erDiagram
 
     ACTIVITY_INTERVALS {
         UUID interval_id
-        UUID device_id
+        UUID collector_id
         String source
         String target_type
         String target_id
@@ -21,7 +21,7 @@ erDiagram
 ## Поля
 
 - `interval_id` — логический UUIDv4 события.
-- `device_id` — постоянный UUID экземпляра сборщика. Каждый экземпляр создаёт собственный ID и сохраняет его между сессиями; Windows-агент и расширение браузера на одном ПК используют разные ID.
+- `collector_id` — постоянный UUID экземпляра сборщика.
 - `target_id` — Android package name, Windows app ID или hostname сайта в нижнем регистре. Для сайта URL-путь не включается, поддомены сохраняются.
 - `started_at` и `ended_at` — время начала и конца интервала.
 - `received_at` — время одного из приёмов события сервером.

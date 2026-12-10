@@ -17,7 +17,7 @@ erDiagram
         INTEGER owner_id FK
         TEXT token_hash UK
         TEXT client_type
-        TEXT device_id
+        TEXT collector_id
         TEXT created_at
         TEXT last_used_at
         TEXT expires_at
@@ -29,12 +29,12 @@ erDiagram
 
 - `password_hash` — хеш пароля учётной записи.
 - `token_hash` — хеш токена сессии.
-- `device_id` — постоянный UUID экземпляра сборщика, переданный при входе. У каждого экземпляра собственный ID, сохраняемый между сессиями, в том числе у Windows-агента и расширения браузера на одном ПК.
+- `collector_id` — постоянный UUID экземпляра сборщика, связанного с сессией.
 
 ## Ограничения
 
 - В `OWNER_ACCOUNT` одна запись с `owner_id = 1`.
 - `client_type`: `web`, `android`, `browser_extension` или `windows_agent`.
 - Времена хранятся в UTC.
-- `device_id` обязателен для сессии сборщика; для веб-клиента может быть `NULL`.
+- `collector_id` обязателен для сессии сборщика; для веб-клиента может быть `NULL`.
 - `revoked_at` может быть `NULL`.

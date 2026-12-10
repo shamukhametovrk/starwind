@@ -45,7 +45,7 @@ paths:
       description: >-
         Каждый клиент создаёт собственную сессию по паролю,
         указывая client_type. Веб-клиент получает токен в cookie; остальные клиенты — в теле ответа.
-        Для сборщика при входе также передаётся постоянный device_id экземпляра сборщика.
+        Для сборщика при входе также передаётся постоянный collector_id экземпляра сборщика.
         Каждый экземпляр сборщика создаёт собственный ID и сохраняет его между сессиями;
         Windows-агент и расширение браузера на одном ПК используют разные ID.
         Сессия истекает после 90 дней бездействия; успешный защищённый запрос продлевает
@@ -66,9 +66,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/WebSessionCreated'
-                  - $ref: '#/components/schemas/CollectorSessionCreated'
+                $ref: '#/components/schemas/SessionCreated'
         '401':
           $ref: '#/components/responses/Unauthorized'
           description: Неверный пароль
@@ -147,7 +145,7 @@ paths:
         - Повторы представляют одну логическую запись при чтении, в том числе сразу после `204`; ожидать фоновой дедупликации не требуется. Пакет, содержащий только повторы или смесь новых событий и повторов, подтверждается тем же `204`.
         - Отправка другого содержимого под прежним `interval_id` нарушает контракт. Проверка такого конфликта и ответ `409` не предусмотрены; результат чтения для такого ID не определён.
 
-        `received_at` выставляет сервер; при повторной доставке это поле может измениться и не обозначает обязательно первый или последний приём. `source` должен соответствовать типу клиента, а `device_id` события — сессии.
+        `received_at` выставляет сервер; при повторной доставке это поле может измениться и не обозначает обязательно первый или последний приём. `source` должен соответствовать типу клиента, а `collector_id` события — сессии.
       security:
         - sessionBearer: []
       requestBody:
@@ -217,10 +215,10 @@ paths:
           schema:
             type: string
             format: date-time
-        - name: device_id
+        - name: collector_id
           in: query
           required: false
-          description: Оставить интервалы указанного экземпляра сборщика по его device_id.
+          description: Оставить интервалы указанного экземпляра сборщика по его collector_id.
           schema:
             type: string
             format: uuid
@@ -315,14 +313,14 @@ components:
               client_type:
                 enum: [android, browser_extension, windows_agent]
           then:
-            required: [device_id]
+            required: [collector_id]
       properties:
         password:
           $ref: '#/components/schemas/Password'
         client_type:
           type: string
           enum: [web, android, browser_extension, windows_agent]
-        device_id:
+        collector_id:
           type: string
           format: uuid
           description: >-
@@ -364,7 +362,7 @@ components:
       additionalProperties: false
       required:
         - interval_id
-        - device_id
+        - collector_id
         - source
         - target_type
         - target_id
@@ -377,10 +375,10 @@ components:
           type: string
           format: uuid
           description: Логический UUIDv4 интервала; при повторе клиент сохраняет ID и значения всех полей события. Такие повторы возвращаются как одна логическая запись. Другие данные под тем же ID не поддерживаются.
-        device_id:
+        collector_id:
           type: string
           format: uuid
-          description: Постоянный UUID экземпляра сборщика; должен совпадать с device_id его сессии.
+          description: Постоянный UUID экземпляра сборщика; должен совпадать с collector_id его сессии.
         source:
           $ref: '#/components/schemas/ActivitySource'
         target_type:
@@ -438,7 +436,7 @@ components:
       additionalProperties: false
       required:
         - interval_id
-        - device_id
+        - collector_id
         - source
         - target_type
         - target_id
@@ -452,7 +450,7 @@ components:
           type: string
           format: uuid
           description: Логический UUIDv4 интервала.
-        device_id:
+        collector_id:
           type: string
           format: uuid
           description: Постоянный UUID экземпляра сборщика, передавшего интервал.
@@ -556,7 +554,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     InvalidEvent:
-      description: Несовпадение source, target_type и measurement_basis либо source/device_id не соответствует сессии клиента
+      description: Несовпадение source, target_type и measurement_basis либо source/collector_id не соответствует сессии клиента
       content:
         application/json:
           schema:
