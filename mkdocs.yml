@@ -57,6 +57,10 @@ nav:
   - Описание продукта: product/description.md
   - Спецификация системы:
       - Use Cases: requirements/use_cases.md
+      - Сервер Gaze: requirements/use_cases/server.md
+      - Клиенты: requirements/use_cases/clients.md
+      - Учётная запись и сессии: requirements/use_cases/account.md
+      - История активности: requirements/use_cases/history.md
       - SRS: requirements/srs.md
   - Архитектура:
       - '[C4] Контекст': architecture/c4_context.md
