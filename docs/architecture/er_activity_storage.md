@@ -42,7 +42,7 @@ erDiagram
 
 Причина завершения `end_reason` принимает одно из значений:
 
-- `target_changed` · `target_closed` · `browser_closed` · `focus_lost`
-- `idle_timeout` · `screen_off` · `device_locked` · `system_sleep`
+- `periodic_flush` · `target_changed` · `target_closed` · `browser_closed` · `focus_lost`
+- `screen_off` · `device_locked` · `system_sleep`
 - `session_ended` · `collector_stopped` · `permission_revoked`
-- `collector_recovered` · `unknown`
+- `unknown`
