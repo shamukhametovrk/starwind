@@ -1,0 +1,32 @@
+name: Check backend
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run --python 3.12 --extra test pytest -q
+      - run: printf 'INITIAL_PASSWORD=integration-test-bootstrap-password\n' > .env && docker compose config --quiet
+      - run: docker compose up -d --build
+        env:
+          INITIAL_PASSWORD: integration-test-bootstrap-password
+      - run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/v1/health; then break; fi
+            sleep 2
+          done
+          python tests/smoke_api.py
+        env:
+          INITIAL_PASSWORD: integration-test-bootstrap-password
+      - if: always()
+        run: docker compose down

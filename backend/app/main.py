@@ -1,0 +1,77 @@
+"""FastAPI entry point for Gaze."""
+
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .config import get_settings
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    application.state.settings = settings
+    # Imports are deferred so that the package remains importable while modules
+    # are being developed independently.
+    from .activity import init_activity_db
+    from .auth import init_auth_db
+
+    init_auth_db(settings)
+    await init_activity_db(settings)
+    yield
+
+
+app = FastAPI(
+    title="Gaze API",
+    version="0.4.0",
+    description="API for authentication, sessions, and activity intervals.",
+    openapi_url="/api/v1/openapi.json",
+    docs_url="/api/v1/docs",
+    redoc_url=None,
+    lifespan=lifespan,
+)
+
+
+@app.get("/api/v1/health", tags=["Сервис"], summary="Проверить доступность API")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_, exc: Exception) -> JSONResponse:
+    # Keep internal exception details out of API responses.
+    return JSONResponse(status_code=500, content={"code": "internal_error", "message": "Internal server error"})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    detail = exc.detail
+    body = detail if isinstance(detail, dict) and "code" in detail else {
+        "code": "validation_error" if exc.status_code == 422 else "internal_error",
+        "message": str(detail),
+    }
+    return JSONResponse(status_code=exc.status_code, content=body, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(_: Request, __: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"code": "validation_error", "message": "Request validation failed"},
+    )
+
+
+def _include_routers() -> None:
+    from .activity import router as activity_router
+    from .auth import AuthError, auth_error_handler, router as auth_router
+
+    app.add_exception_handler(AuthError, auth_error_handler)
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(activity_router, prefix="/api/v1")
+
+
+_include_routers()

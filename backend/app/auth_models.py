@@ -1,0 +1,134 @@
+"""Authentication domain helpers and SQLite persistence primitives."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import secrets
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlparse
+
+SESSION_DAYS = 90
+PASSWORD_MIN = 15
+PASSWORD_MAX = 128
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso_utc(value: datetime | None = None) -> str:
+    return (value or utc_now()).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def password_is_valid(password: str) -> bool:
+    return PASSWORD_MIN <= len(password) <= PASSWORD_MAX
+
+
+def hash_password(password: str, *, salt: bytes | None = None, rounds: int = 310_000) -> str:
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, rounds)
+    return f"pbkdf2_sha256${rounds}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, encoded: str) -> bool:
+    try:
+        algorithm, rounds, salt, digest = encoded.split("$", 3)
+        if algorithm != "pbkdf2_sha256":
+            return False
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), int(rounds)).hex()
+        return hmac.compare_digest(candidate, digest)
+    except (ValueError, TypeError):
+        return False
+
+
+def new_session_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def sqlite_path(database_url: str | None) -> str:
+    if not database_url or database_url == ":memory:":
+        return ":memory:"
+    if database_url.startswith("sqlite:///"):
+        parsed = urlparse(database_url)
+        path = unquote(parsed.path)
+        if os.name == "nt" and len(path) > 2 and path[0] == "/" and path[2] == ":":
+            path = path[1:]
+        return path
+    if database_url.startswith("sqlite:"):
+        return database_url.removeprefix("sqlite:").lstrip("/") or ":memory:"
+    # Convenient for tests and local deployments that supply a plain filename.
+    return database_url
+
+
+class AuthStore:
+    def __init__(self, database_url: str | None = None):
+        self.path = sqlite_path(database_url)
+        if self.path != ":memory:":
+            Path(self.path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+
+    def connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def initialize(self, initial_password: str | None = None) -> None:
+        with self.connect() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS owner_account (
+                    owner_id INTEGER PRIMARY KEY CHECK(owner_id = 1),
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    password_changed_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS auth_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    owner_id INTEGER NOT NULL REFERENCES owner_account(owner_id),
+                    token_hash TEXT NOT NULL UNIQUE,
+                    client_type TEXT NOT NULL CHECK(client_type IN ('web','android','browser_extension','windows_agent')),
+                    collector_id TEXT,
+                    created_at TEXT NOT NULL,
+                    last_used_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    revoked_at TEXT,
+                    CHECK((client_type = 'web' AND collector_id IS NULL) OR
+                          (client_type <> 'web' AND collector_id IS NOT NULL))
+                );
+                CREATE INDEX IF NOT EXISTS idx_auth_sessions_live ON auth_sessions(revoked_at, expires_at, created_at, session_id);
+            """)
+            row = db.execute("SELECT 1 FROM owner_account WHERE owner_id=1").fetchone()
+            if not row and initial_password is not None:
+                now = iso_utc()
+                db.execute("INSERT INTO owner_account(owner_id,password_hash,created_at,password_changed_at) VALUES(1,?,?,?)",
+                           (hash_password(initial_password), now, now))
+
+    def password_hash(self) -> str | None:
+        with self.connect() as db:
+            row = db.execute("SELECT password_hash FROM owner_account WHERE owner_id=1").fetchone()
+            return row[0] if row else None
+
+    def create_session(self, session_id: str, token_hash: str, client_type: str, collector_id: str | None, now: str) -> None:
+        expires = iso_utc(datetime.fromisoformat(now.replace("Z", "+00:00")) + timedelta(days=SESSION_DAYS))
+        with self.connect() as db:
+            db.execute("INSERT INTO auth_sessions VALUES(?,1,?,?,?,?,?,?,NULL)",
+                       (session_id, token_hash, client_type, collector_id, now, now, expires))
+
+    def authenticate(self, token: str, now: str) -> dict[str, Any] | None:
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM auth_sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?",
+                             (hash_token(token), now)).fetchone()
+            if row is None:
+                return None
+            expires = iso_utc(datetime.fromisoformat(now.replace("Z", "+00:00")) + timedelta(days=SESSION_DAYS))
+            db.execute("UPDATE auth_sessions SET last_used_at=?,expires_at=? WHERE session_id=?", (now, expires, row["session_id"]))
+            result = dict(row)
+            result["last_used_at"], result["expires_at"] = now, expires
+            return result
