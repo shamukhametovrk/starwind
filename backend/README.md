@@ -12,13 +12,13 @@ Copy `.env.example` to `.env`, set `INITIAL_PASSWORD`, then start the services:
 docker compose up --build
 ```
 
-The web interface and API listen on `http://localhost:8000`; its health endpoint is `/api/v1/health` and interactive API docs are at `/api/v1/docs`. Compose persists SQLite and ClickHouse data in named volumes. The bootstrap password initializes the account only when the SQLite account table is empty; changing the environment value later does not change the stored password.
+By default, the web interface and API are available at `http://localhost:8000`. If you change `API_PORT` in `.env`, use that port in the URL instead. The health endpoint is `/api/v1/health` and interactive API docs are at `/api/v1/docs`. Compose persists SQLite and ClickHouse data in named volumes. The bootstrap password initializes the account only when the SQLite account table is empty; changing the environment value later does not change the stored password.
 
 For deployment, serve the API through HTTPS and set `COOKIE_SECURE=true`. The example sets it to `false` for local HTTP use. Set `API_PORT` in `.env` if port 8000 is occupied.
 
 ## Run locally
 
-Install the project from the repository root with `python -m pip install -e .`, set the variables in `.env`, then run from `backend/`:
+Install the project from the repository root with `python -m pip install -e .`. Create `.env` in the repository root and set `INITIAL_PASSWORD`, `CLICKHOUSE_URL`, and `DATABASE_URL`. Run from the repository root so the backend reads that `.env`:
 
 ```sh
 uvicorn app.main:app --reload
