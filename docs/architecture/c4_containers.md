@@ -2,7 +2,7 @@
 
 ![Containers](c4.drawio)
 
-Архитектура должна удовлетворять требованиям из [SRS](../requirements/srs.md) и поддерживать [пользовательские сценарии](../requirements/use_cases.md).
+Архитектура должна удовлетворять требованиям из [SRS](../requirements/srs.md) и поддерживать сценарии [сервера](../requirements/use_cases/server.md), [клиентов](../requirements/use_cases/clients.md), [учётной записи](../requirements/use_cases/account.md) и [истории активности](../requirements/use_cases/history.md).
 
 ## Клиенты
 
