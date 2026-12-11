@@ -17,6 +17,9 @@
 | UC-13 | [Обновить Gaze](use_cases/server.md#uc-13-gaze) |
 | UC-14 | [Создать резервную копию](use_cases/server.md#uc-14) |
 | UC-15 | [Восстановить Gaze из копии](use_cases/server.md#uc-15-gaze) |
+| UC-17 | [Получить справку по управлению Gaze](use_cases/server.md#uc-17-gaze) |
+| UC-18 | [Удалить приложение Gaze с сохранением данных](use_cases/server.md#uc-18-gaze) |
+| UC-19 | [Полностью удалить Gaze и локальные данные](use_cases/server.md#uc-19-gaze) |
 
 ## Клиенты
 
