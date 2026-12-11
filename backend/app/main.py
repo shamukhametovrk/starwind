@@ -30,7 +30,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Gaze API",
-    version="0.4.0",
+    version="0.5.0",
     description="API for authentication, sessions, and activity intervals.",
     openapi_url="/api/v1/openapi.json",
     docs_url="/api/v1/docs",

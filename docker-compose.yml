@@ -1,23 +1,24 @@
 services:
   api:
+    image: ${GAZE_API_IMAGE:-gaze-api:local}
     build:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
-    env_file: .env
+    env_file: ${GAZE_ENV_FILE:-.env}
     environment:
       DATABASE_URL: sqlite:////data/gaze.sqlite3
       CLICKHOUSE_URL: http://clickhouse:8123
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
-      - gaze-auth:/data
+      - ${GAZE_AUTH_STORAGE:-gaze-auth}:/data
     depends_on:
       clickhouse:
         condition: service_healthy
 
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:24.8}
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-gaze}
@@ -27,7 +28,8 @@ services:
     expose:
       - "8123"
     volumes:
-      - gaze-activity:/var/lib/clickhouse
+      - ${GAZE_CLICKHOUSE_STORAGE:-gaze-activity}:/var/lib/clickhouse
+      - ./deploy/backup_disk.xml:/etc/clickhouse-server/config.d/backup_disk.xml:ro
     healthcheck:
       test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s

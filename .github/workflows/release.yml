@@ -1,0 +1,83 @@
+name: Publish stable Gaze release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify release version
+        shell: bash
+        run: |
+          test "${GITHUB_REF_NAME#v}" = "$(cat deploy/VERSION)"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/shamukhametovrk/gaze-api:${{ github.ref_name }}
+
+      - name: Resolve ClickHouse image digest
+        id: clickhouse
+        shell: bash
+        run: |
+          digest="$(docker buildx imagetools inspect clickhouse/clickhouse-server:24.8 --format '{{json .Manifest}}' | python -c 'import json,sys; print(json.load(sys.stdin)["digest"])')"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Create release manifest
+        shell: bash
+        env:
+          API_DIGEST: ${{ steps.api.outputs.digest }}
+          CLICKHOUSE_DIGEST: ${{ steps.clickhouse.outputs.digest }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          tar -czf gaze-management.tar.gz deploy docker-compose.yml
+          bundle_sha256="$(sha256sum gaze-management.tar.gz | cut -d' ' -f1)"
+          export BUNDLE_SHA256="$bundle_sha256"
+          python - <<'PY'
+          import json, os
+          version = os.environ["VERSION"].removeprefix("v")
+          manifest = {
+              "schema_version": 1,
+              "gaze_version": version,
+              "data_schema": {"min": 1, "max": 1},
+              "images": {
+                  "api": "ghcr.io/shamukhametovrk/gaze-api@" + os.environ["API_DIGEST"],
+                  "clickhouse": "clickhouse/clickhouse-server@" + os.environ["CLICKHOUSE_DIGEST"],
+              },
+              "management_bundle": {
+                  "name": "gaze-management.tar.gz",
+                  "sha256": os.environ["BUNDLE_SHA256"],
+              },
+          }
+          with open("gaze-release.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" gaze-release.json gaze-management.tar.gz --title "Gaze ${{ github.ref_name }}" --generate-notes

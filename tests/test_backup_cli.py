@@ -1,0 +1,141 @@
+"""Checks for service-state handling around a managed snapshot."""
+
+from __future__ import annotations
+
+import sqlite3
+import subprocess
+import zipfile
+from contextlib import closing
+
+import pytest
+
+from deploy import backup_cli
+from deploy.backup import create_backup
+
+
+def _environment(monkeypatch, tmp_path):
+    root = tmp_path / "app"
+    config = tmp_path / "config"
+    data = tmp_path / "data"
+    root.mkdir()
+    config.mkdir()
+    data.mkdir()
+    (root / "docker-compose.yml").write_text("services: {}\n")
+    (config / "gaze.env").write_text("API_PORT=18080\nGAZE_VERSION=0.4.0\n")
+    monkeypatch.setattr(backup_cli.gaze, "COMPOSE", root / "docker-compose.yml")
+    monkeypatch.setattr(backup_cli.gaze, "ENV", config / "gaze.env")
+    monkeypatch.setattr(backup_cli.gaze, "DATA", data)
+    monkeypatch.setattr(backup_cli.gaze, "config", lambda: {"API_PORT": "18080", "GAZE_VERSION": "0.4.0"})
+    monkeypatch.setattr(backup_cli.gaze, "port", lambda: 18080)
+    monkeypatch.setattr(backup_cli.gaze, "health", lambda *_args, **_kwargs: (True, ""))
+    return data
+
+
+def _snapshots(monkeypatch):
+    def sqlite_snapshot(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE owner_account (id INTEGER)")
+
+    def native_backup(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("metadata.json", "{}")
+
+    monkeypatch.setattr(backup_cli, "_sqlite_snapshot", sqlite_snapshot)
+    monkeypatch.setattr(backup_cli, "_native_backup", native_backup)
+    monkeypatch.setattr(backup_cli, "_wait_clickhouse", lambda: None)
+
+
+def test_running_api_resumes_before_encryption(monkeypatch, tmp_path):
+    _environment(monkeypatch, tmp_path)
+    _snapshots(monkeypatch)
+    services = {"api", "clickhouse"}
+    calls = []
+
+    def compose(*args, **_kwargs):
+        calls.append(args)
+        if args[:1] == ("stop",):
+            services.difference_update(args[2:] if "-t" in args else args[1:])
+        elif args[:2] == ("up", "-d"):
+            services.update(args[2:])
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(backup_cli, "_services", lambda: set(services))
+    monkeypatch.setattr(backup_cli, "_compose", compose)
+    result = backup_cli.create_managed_backup(tmp_path / "saved.gazebak", "correct horse battery")
+    assert result.is_file()
+    assert ("stop", "-t", "30", "api") in calls
+    assert ("up", "-d", "api") in calls
+    assert services == {"api", "clickhouse"}
+
+
+def test_failed_snapshot_restarts_api(monkeypatch, tmp_path):
+    _environment(monkeypatch, tmp_path)
+    _snapshots(monkeypatch)
+    services = {"api", "clickhouse"}
+
+    def compose(*args, **_kwargs):
+        if args[:1] == ("stop",):
+            services.discard("api")
+        elif args[:2] == ("up", "-d"):
+            services.add("api")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(backup_cli, "_services", lambda: set(services))
+    monkeypatch.setattr(backup_cli, "_compose", compose)
+    monkeypatch.setattr(backup_cli, "_native_backup", lambda _: (_ for _ in ()).throw(RuntimeError("snapshot failed")))
+    with pytest.raises(RuntimeError, match="snapshot failed"):
+        backup_cli.create_managed_backup(tmp_path / "failed.gazebak", "correct horse battery")
+    assert "api" in services
+    assert not (tmp_path / "failed.gazebak").exists()
+
+
+def test_restore_preserves_local_port_and_revokes_sessions(monkeypatch, tmp_path):
+    data = _environment(monkeypatch, tmp_path)
+    current = {
+        "API_PORT": "18080", "GAZE_DATA_DIR": str(data),
+        "GAZE_AUTH_STORAGE": str(data / "auth"),
+        "GAZE_CLICKHOUSE_STORAGE": str(data / "clickhouse"),
+        "CLICKHOUSE_PASSWORD": "current-internal-password",
+    }
+    saved_config = []
+    monkeypatch.setattr(backup_cli.gaze, "config", lambda: dict(current))
+    monkeypatch.setattr(backup_cli.gaze, "save_config", lambda values: saved_config.append(dict(values)))
+    monkeypatch.setattr(backup_cli, "_services", lambda: set())
+    monkeypatch.setattr(backup_cli, "_compose", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(backup_cli, "_wait_clickhouse", lambda: None)
+    queries = []
+    monkeypatch.setattr(backup_cli, "_sql", lambda query, **_kw: queries.append(query))
+
+    def snapshot(root):
+        db_path = root / "auth" / "gaze.sqlite3"
+        db_path.parent.mkdir(parents=True)
+        with closing(sqlite3.connect(db_path)) as db:
+            db.execute("CREATE TABLE auth_sessions (revoked_at TEXT)")
+            db.execute("INSERT INTO auth_sessions VALUES (NULL)")
+            db.commit()
+        ch_path = root / "clickhouse" / "activity.zip"
+        ch_path.parent.mkdir()
+        with zipfile.ZipFile(ch_path, "w") as archive:
+            archive.writestr("metadata.json", "{}")
+
+    metadata = {
+        "gaze_version": "0.4.0", "sqlite_schema_version": 1,
+        "clickhouse_schema_version": 1,
+        "config": {"API_PORT": "9999", "CLICKHOUSE_PASSWORD": "old-password", "COOKIE_SECURE": "true"},
+    }
+    source = create_backup(tmp_path / "source.gazebak", "correct horse battery",
+                           snapshot=snapshot, metadata=metadata)
+    backup_cli.restore_data_from_backup(source, "correct horse battery", safety_backup=False)
+    with closing(sqlite3.connect(data / "auth" / "gaze.sqlite3")) as db:
+        assert db.execute("SELECT revoked_at FROM auth_sessions").fetchone()[0]
+    assert saved_config[0]["API_PORT"] == "18080"
+    assert saved_config[0]["CLICKHOUSE_PASSWORD"] == "current-internal-password"
+    assert saved_config[0]["COOKIE_SECURE"] == "true"
+    assert queries[0] == "DROP DATABASE IF EXISTS gaze"
+    assert queries[1].startswith("RESTORE DATABASE gaze FROM Disk(")
+    backup_cli.restore_data_from_backup(source, "correct horse battery", safety_backup=False,
+                                        invalidate_sessions=False)
+    with closing(sqlite3.connect(data / "auth" / "gaze.sqlite3")) as db:
+        assert db.execute("SELECT revoked_at FROM auth_sessions").fetchone()[0] is None

@@ -105,6 +105,8 @@ class AuthStore:
                 CREATE INDEX IF NOT EXISTS idx_auth_sessions_live ON auth_sessions(revoked_at, expires_at, created_at, session_id);
             """)
             row = db.execute("SELECT 1 FROM owner_account WHERE owner_id=1").fetchone()
+            if not row and initial_password is None:
+                raise RuntimeError("An initial password is required for a new Gaze instance")
             if not row and initial_password is not None:
                 now = iso_utc()
                 db.execute("INSERT INTO owner_account(owner_id,password_hash,created_at,password_changed_at) VALUES(1,?,?,?)",

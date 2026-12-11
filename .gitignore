@@ -21,6 +21,7 @@ env/
 !.env.example
 
 # Local databases and logs
+/data/
 *.db
 *.sqlite
 *.sqlite3

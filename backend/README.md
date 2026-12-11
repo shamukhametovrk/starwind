@@ -4,7 +4,7 @@ FastAPI service implementing the API in [`openapi.yaml`](openapi.yaml). It store
 
 ## Run with Docker Compose
 
-This is the current development setup. The planned one-command remote-server installer is specified in [UC-07](../docs/requirements/use_cases/server.md#uc-07-gaze) and is not implemented yet. This Compose configuration publishes the API on all host interfaces; do not treat it as the target localhost-only deployment.
+This is the local development setup. The remote-server installer and management command are described in [deploy/README.md](../deploy/README.md). Compose binds the web/API port to `127.0.0.1` and uses named volumes by default. The Linux installer configures durable host directories for managed backups.
 
 Copy `.env.example` to `.env`, set `INITIAL_PASSWORD`, then start the services:
 
