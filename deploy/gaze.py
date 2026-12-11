@@ -205,7 +205,7 @@ def reset_password() -> None:
             compose("stop", check=False)
             fail(f"Could not verify temporary startup; password and sessions are unchanged: {reason}")
     # Password is sent over stdin, never through argv or the environment.
-    script = """import sys; sys.path.insert(0,'/service/backend'); from app.auth_models import AuthStore,hash_password,iso_utc; s=AuthStore('sqlite:////data/gaze.sqlite3'); db=s.connect(); db.execute('BEGIN IMMEDIATE'); cur=db.execute('UPDATE owner_account SET password_hash=?,password_changed_at=? WHERE owner_id=1',(hash_password(sys.stdin.readline().rstrip('\\n')),iso_utc())); assert cur.rowcount == 1, 'owner account not found'; db.execute('UPDATE auth_sessions SET revoked_at=? WHERE revoked_at IS NULL',(iso_utc(),)); db.commit(); db.close()"""
+    script = """import sys; sys.path.insert(0,'/service/backend'); from app.auth_models import AuthStore,hash_password,iso_utc; s=AuthStore('sqlite:////data/gaze.sqlite3'); db=s.connect(); db.execute('BEGIN IMMEDIATE'); cur=db.execute('UPDATE owner_account SET password_hash=?,password_changed_at=? WHERE owner_id=1',(hash_password(sys.stdin.readline().rstrip('\\r\\n')),iso_utc())); assert cur.rowcount == 1, 'owner account not found'; db.execute('UPDATE auth_sessions SET revoked_at=? WHERE revoked_at IS NULL',(iso_utc(),)); db.commit(); db.close()"""
     result = compose("exec", "-T", "api", "python", "-c", script, check=False, input_data=one + "\n")
     if result.returncode:
         if not was_running:

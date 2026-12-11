@@ -3,6 +3,8 @@ from __future__ import annotations
 import pytest
 import os
 import subprocess
+import sys
+from pathlib import Path
 
 
 def load_cli(monkeypatch, tmp_path):
@@ -50,3 +52,31 @@ def test_status_reports_partially_running_components_as_error(monkeypatch, tmp_p
     with pytest.raises(SystemExit):
         cli.status()
     assert "not healthy" in capsys.readouterr().err
+
+
+def test_reset_password_handles_crlf_from_docker_compose(monkeypatch, tmp_path):
+    from app.auth_models import AuthStore, verify_password
+
+    cli = load_cli(monkeypatch, tmp_path)
+    database = tmp_path / "gaze.sqlite3"
+    store = AuthStore(str(database))
+    store.initialize("original-password-123")
+    password = "replacement-password-123"
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: password)
+    monkeypatch.setattr(cli, "running", lambda: True)
+
+    def compose(*args, **kwargs):
+        assert args[:3] == ("exec", "-T", "api")
+        script = args[-1].replace("/service/backend", (Path(__file__).resolve().parents[1] / "backend").as_posix())
+        script = script.replace("sqlite:////data/gaze.sqlite3", database.as_posix())
+        return subprocess.run(
+            [sys.executable, "-c", script],
+            input=kwargs["input_data"].replace("\n", "\r\n"),
+            text=True,
+            capture_output=True,
+        )
+
+    monkeypatch.setattr(cli, "compose", compose)
+    cli.reset_password()
+    assert verify_password(password, store.password_hash())
+    assert not verify_password(password + "\r", store.password_hash())
