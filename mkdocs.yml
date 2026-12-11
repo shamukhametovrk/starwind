@@ -4,6 +4,17 @@ site_dir: site
 
 theme:
   name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Переключить на тёмную тему
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Переключить на светлую тему
   features:
     - navigation.expand
 
@@ -43,11 +54,13 @@ watch:
 
 nav:
   - Главная: index.md
+  - Описание продукта: product/description.md
+  - Спецификация системы:
+      - Use Cases: requirements/use_cases.md
+      - SRS: requirements/srs.md
   - Архитектура:
       - '[C4] Контекст': architecture/c4_context.md
       - '[C4] Контейнеры': architecture/c4_containers.md
-  - Данные:
-      - '[ER] Хранилище авторизации': data/er_auth_storage.md
-      - '[ER] Хранилище активности': data/er_activity_storage.md
-  - API:
-      - Backend: api/backend.md
+      - '[ER] Хранилище авторизации': architecture/er_auth_storage.md
+      - '[ER] Хранилище активности': architecture/er_activity_storage.md
+      - '[OpenAPI] Backend': architecture/backend_api.md

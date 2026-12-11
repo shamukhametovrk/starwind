@@ -26,3 +26,39 @@
   max-width: 100%;
   margin-inline: auto;
 }
+
+/* Scope document styling by the headings already rendered from Markdown. */
+.md-typeset:is(:has(> h1[id^="srs-"]), :has(> h2[id^="uc-"]))
+  > h2:not(:first-of-type) {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+}
+
+/* Use Case metadata remains a plain list in the source. */
+.md-typeset:has(> h2[id^="uc-"]) > h2 + ul {
+  margin-inline: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.2rem;
+  background: var(--md-code-bg-color);
+  list-style: none;
+}
+
+.md-typeset:has(> h2[id^="uc-"]) > h2 + ul > li {
+  margin-inline: 0;
+}
+
+/* A bold paragraph marks the start of each SRS requirement. */
+.md-typeset:has(> h1[id^="srs-"]) > p:has(> strong:only-child) {
+  margin-top: 1.75rem;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 0.15rem solid var(--md-accent-fg-color);
+  background: var(--md-code-bg-color);
+}
+
+.md-typeset:has(> h1[id^="srs-"]) > p:has(> em:first-child) {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--md-default-fg-color--lightest);
+  color: var(--md-default-fg-color--light);
+  font-size: 0.9em;
+}

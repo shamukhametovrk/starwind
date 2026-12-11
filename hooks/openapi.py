@@ -13,7 +13,7 @@ def on_files(files: Files, config, **kwargs):
     files.append(
         File.generated(
             config,
-            "api/openapi.yaml",
+            "architecture/openapi.yaml",
             abs_src_path=str(spec_path),
         )
     )

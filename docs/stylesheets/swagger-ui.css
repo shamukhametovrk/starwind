@@ -116,6 +116,33 @@
   white-space: pre-wrap;
 }
 
+html.dark-mode,
+html.dark-mode body,
+html.dark-mode .swagger-ui {
+  background: #1e2129;
+  color: #e6e8ed;
+  color-scheme: dark;
+}
+
+html.dark-mode .swagger-ui .opblock-tag,
+html.dark-mode .swagger-ui .opblock .opblock-summary-description {
+  color: #e6e8ed;
+}
+
+html.dark-mode .swagger-ui .opblock-tag small {
+  color: #aeb8c8;
+}
+
+html.dark-mode .swagger-ui .opblock,
+html.dark-mode .swagger-ui .opblock-tag,
+html.dark-mode .swagger-ui .opblock-body {
+  border-color: #444c5c;
+}
+
+html.dark-mode .swagger-ui .opblock-section-header {
+  background: #282d38;
+}
+
 @media (max-width: 760px) {
   .swagger-ui .wrapper {
     padding: 0 4px;
