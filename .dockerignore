@@ -8,3 +8,5 @@ site/
 **/*.py[cod]
 tests/
 docs/
+web/node_modules/
+web/dist/

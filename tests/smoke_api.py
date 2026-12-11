@@ -9,6 +9,10 @@ import uuid
 BASE = os.environ.get("GAZE_API_URL", "http://127.0.0.1:8000/api/v1")
 PASSWORD = os.environ["INITIAL_PASSWORD"]
 
+with urllib.request.urlopen(BASE.removesuffix("/api/v1") + "/", timeout=10) as web_response:
+    assert web_response.status == 200
+    assert b"Gaze" in web_response.read()
+
 
 def call(method, path, body=None, token=None):
     headers = {"Content-Type": "application/json"}

@@ -1,0 +1,66 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './ui'
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.setItem('gaze-language', 'ru') })
+beforeEach(() => cleanup())
+const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+describe('Gaze web flow', () => {
+  it('allows retry after an incorrect password and then shows history filters', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(ok({ code: 'session_invalid', message: 'expired' }, 401))
+      .mockResolvedValueOnce(ok({ code: 'invalid_password', message: 'wrong' }, 401))
+      .mockResolvedValueOnce(ok({ session_id: 'web-session' }, 201))
+      .mockResolvedValueOnce(ok({ items: [] }))
+      .mockResolvedValueOnce(ok({ items: [], next_cursor: null }))
+    render(<App />)
+    const password = await screen.findByLabelText('Пароль')
+    fireEvent.change(password, { target: { value: 'incorrect' } })
+    fireEvent.click(screen.getByRole('button', { name: /войти в gaze/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Неверный пароль')
+    fireEvent.change(password, { target: { value: 'correct-password' } })
+    fireEvent.click(screen.getByRole('button', { name: /войти в gaze/i }))
+    expect(await screen.findByRole('heading', { name: 'История активности' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /показать историю/i }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/v1/activity-intervals?'), expect.anything()))
+    expect(screen.getByText('Нет данных')).toBeInTheDocument()
+  })
+
+  it('enforces password length before requesting a validation challenge', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(ok({ items: [] }))
+    render(<App />)
+    await screen.findByRole('heading', { name: 'История активности' })
+    fireEvent.click(screen.getByRole('button', { name: 'Безопасность' }))
+    fireEvent.change(screen.getByLabelText('Текущий пароль'), { target: { value: 'current' } })
+    fireEvent.change(screen.getByLabelText('Новый пароль'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText('Повторите новый пароль'), { target: { value: 'short' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('от 15 до 128')
+  })
+
+  it('switches the login screen to English and remembers the selection', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(ok({ code: 'session_invalid', message: 'expired' }, 401))
+    render(<App />)
+    await screen.findByRole('heading', { name: 'С возвращением' })
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument())
+    expect(localStorage.getItem('gaze-language')).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+
+  it('switches authenticated history between English and Russian', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(ok({ items: [], next_cursor: null }))
+    render(<App />)
+    await screen.findByRole('heading', { name: 'История активности' })
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Activity history' })).toBeInTheDocument())
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    expect(screen.getByText(/Activity data is shown as recorded/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'RU' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'История активности' })).toBeInTheDocument())
+    expect(screen.getByLabelText('Начало периода')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument()
+  })
+})

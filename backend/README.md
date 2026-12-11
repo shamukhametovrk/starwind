@@ -10,7 +10,7 @@ Copy `.env.example` to `.env`, set `INITIAL_PASSWORD`, then start the services:
 docker compose up --build
 ```
 
-The API listens on `http://localhost:8000`; its health endpoint is `/api/v1/health` and interactive API docs are at `/api/v1/docs`. Compose persists SQLite and ClickHouse data in named volumes. The bootstrap password initializes the account only when the SQLite account table is empty; changing the environment value later does not change the stored password.
+The web interface and API listen on `http://localhost:8000`; its health endpoint is `/api/v1/health` and interactive API docs are at `/api/v1/docs`. Compose persists SQLite and ClickHouse data in named volumes. The bootstrap password initializes the account only when the SQLite account table is empty; changing the environment value later does not change the stored password.
 
 For deployment, serve the API through HTTPS and set `COOKIE_SECURE=true`. The example sets it to `false` for local HTTP use. Set `API_PORT` in `.env` if port 8000 is occupied.
 
@@ -24,6 +24,8 @@ uvicorn app.main:app --reload
 
 Local runs need a reachable ClickHouse server; set `CLICKHOUSE_URL` accordingly. Set `DATABASE_URL` to a SQLite filename such as `gaze.sqlite3` for a local database file.
 
+To run the web interface with hot reload, use `npm ci --prefix web` and `npm run dev --prefix web` from the repository root. Vite proxies `/api/v1` to `http://127.0.0.1:8000`; set `GAZE_API_PROXY` if the API uses another port.
+
 ## Verify
 
-From the repository root, run `uv run --python 3.12 --extra test pytest -q`. The backend CI workflow also starts Compose and exercises login, duplicate interval delivery, history reading, and logout through HTTP.
+From the repository root, run `uv run --python 3.12 --extra test python -m pytest -q`, `npm test --prefix web`, and `npm run build --prefix web`. CI also starts Compose and exercises login, duplicate interval delivery, Windows collector upload, history reading, and logout through HTTP.

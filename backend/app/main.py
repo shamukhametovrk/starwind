@@ -1,11 +1,14 @@
 """FastAPI entry point for Gaze."""
 
 from contextlib import asynccontextmanager
+import os
+from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import get_settings
@@ -75,3 +78,8 @@ def _include_routers() -> None:
 
 
 _include_routers()
+
+
+web_dist = Path(os.environ.get("GAZE_WEB_DIST", Path(__file__).resolve().parents[2] / "web" / "dist"))
+if (web_dist / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")

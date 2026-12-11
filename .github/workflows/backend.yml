@@ -15,7 +15,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv run --python 3.12 --extra test pytest -q
+      - run: uv run --python 3.12 --extra test python -m pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm test --prefix web
+      - run: npm run build --prefix web
       - run: printf 'INITIAL_PASSWORD=integration-test-bootstrap-password\n' > .env && docker compose config --quiet
       - run: docker compose up -d --build
         env:
@@ -26,6 +34,7 @@ jobs:
             sleep 2
           done
           python tests/smoke_api.py
+          python tests/smoke_windows.py
         env:
           INITIAL_PASSWORD: integration-test-bootstrap-password
       - if: always()

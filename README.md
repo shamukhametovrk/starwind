@@ -5,3 +5,5 @@ Gaze — персональная система учёта времени ис�
 [Документация](https://shamukhametovrk.github.io/Gaze/)
 
 Серверная реализация и инструкции запуска: [backend/README.md](backend/README.md).
+
+Веб-интерфейс собирается вместе с сервером через Docker Compose. Windows-агент и инструкция по установке находятся в [windows_agent/README.md](windows_agent/README.md).

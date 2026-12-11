@@ -1,0 +1,1 @@
+"""Gaze Windows background collector."""

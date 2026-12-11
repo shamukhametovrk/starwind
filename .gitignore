@@ -3,6 +3,11 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.egg-info/
+
+# Web build artifacts
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
 .venv/
 venv/
 env/
