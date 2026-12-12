@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="380" viewBox="0 0 1100 380" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="72" y1="16" x2="1026" y2="370" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3F5FF"/>
+      <stop offset="1" stop-color="#EAF7F3"/>
+    </linearGradient>
+    <linearGradient id="line" x1="280" y1="160" x2="855" y2="250" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7387EF"/>
+      <stop offset="1" stop-color="#57B99F"/>
+    </linearGradient>
+    <filter id="shadow" x="22" y="18" width="1056" height="346" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"/>
+      <feOffset dy="7"/>
+      <feGaussianBlur stdDeviation="8"/>
+      <feComposite in2="alpha" operator="out"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.17 0 0 0 0 0.24 0 0 0 0 0.4 0 0 0 0.1 0"/>
+      <feBlend in2="bg" result="shadow"/>
+      <feBlend in="SourceGraphic" in2="shadow" result="shape"/>
+    </filter>
+  </defs>
+  <rect width="1100" height="380" rx="26" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <rect x="66" y="48" width="968" height="284" rx="20" fill="white"/>
+    <text x="104" y="94" fill="#2F3D56" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="700">Один день — целостная картина</text>
+    <text x="104" y="118" fill="#8993A2" font-family="Inter,Segoe UI,sans-serif" font-size="12">Интервалы из разных приложений собираются в общую историю</text>
+    <rect x="104" y="144" width="142" height="48" rx="12" fill="#F0F2FF"/>
+    <rect x="119" y="156" width="24" height="24" rx="7" fill="#DDE3FF"/>
+    <path d="M125 162h12v10h-12zM128 175h6" stroke="#657BE6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="153" y="164" fill="#56647C" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="600">Приложения</text>
+    <text x="153" y="180" fill="#929BAD" font-family="Inter,Segoe UI,sans-serif" font-size="10">интервалы времени</text>
+    <rect x="104" y="208" width="142" height="48" rx="12" fill="#EFF8F4"/>
+    <rect x="119" y="220" width="24" height="24" rx="7" fill="#DDF1E9"/>
+    <circle cx="131" cy="232" r="7" stroke="#4DAA91" stroke-width="1.5"/>
+    <path d="M124 232h14m-7-7v14" stroke="#4DAA91" stroke-width="1.2"/>
+    <text x="153" y="228" fill="#56647C" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="600">Сайты</text>
+    <text x="153" y="244" fill="#929BAD" font-family="Inter,Segoe UI,sans-serif" font-size="10">интервалы времени</text>
+    <path d="M261 168c42 0 40 27 83 27h36" stroke="#AAB5D2" stroke-width="2" stroke-dasharray="5 6"/>
+    <path d="M261 232c42 0 40-27 83-27h36" stroke="#AAB5D2" stroke-width="2" stroke-dasharray="5 6"/>
+    <circle cx="389" cy="200" r="6" fill="#7589EA"/>
+    <path d="M395 200h48" stroke="#AAB5D2" stroke-width="2" stroke-dasharray="5 6"/>
+    <rect x="448" y="151" width="535" height="106" rx="14" fill="#FBFCFE" stroke="#EDF0F5"/>
+    <text x="472" y="178" fill="#8290A2" font-family="Inter,Segoe UI,sans-serif" font-size="10" font-weight="700" letter-spacing="1">ИСТОРИЯ АКТИВНОСТИ</text>
+    <path d="M480 223c39 0 34-28 73-28s38 25 76 25 34-37 74-37 39 44 79 44 34-29 75-29 39 13 77 13" stroke="url(#line)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="553" cy="195" r="5" fill="#7186EA" stroke="white" stroke-width="2"/>
+    <circle cx="703" cy="183" r="5" fill="#7186EA" stroke="white" stroke-width="2"/>
+    <circle cx="782" cy="227" r="5" fill="#61B7A1" stroke="white" stroke-width="2"/>
+    <circle cx="934" cy="211" r="5" fill="#55B99F" stroke="white" stroke-width="2"/>
+    <path d="M480 235h444" stroke="#E9EDF3" stroke-width="1"/>
+    <text x="480" y="248" fill="#A0A9B6" font-family="Inter,Segoe UI,sans-serif" font-size="9">Утро</text>
+    <text x="691" y="248" fill="#A0A9B6" font-family="Inter,Segoe UI,sans-serif" font-size="9">День</text>
+    <text x="909" y="248" fill="#A0A9B6" font-family="Inter,Segoe UI,sans-serif" font-size="9">Вечер</text>
+    <rect x="448" y="274" width="535" height="35" rx="10" fill="#F4F7FB"/>
+    <circle cx="468" cy="291.5" r="4" fill="#59B49B"/>
+    <text x="481" y="296" fill="#718093" font-family="Inter,Segoe UI,sans-serif" font-size="11">Наблюдайте за привычками и решайте сами, что менять</text>
+  </g>
+</svg>

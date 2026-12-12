@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" fill="none">
+  <defs>
+    <linearGradient id="canvas" x1="72" y1="20" x2="1100" y2="650" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3F5FF"/>
+      <stop offset="1" stop-color="#EAF7F3"/>
+    </linearGradient>
+    <linearGradient id="gaze" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#687DF2"/>
+      <stop offset="1" stop-color="#55BDA8"/>
+    </linearGradient>
+    <filter id="shadow" x="24" y="16" width="1152" height="640" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="bg"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="alpha"/>
+      <feOffset dy="8"/>
+      <feGaussianBlur stdDeviation="9"/>
+      <feComposite in2="alpha" operator="out"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.16 0 0 0 0 0.22 0 0 0 0 0.39 0 0 0 0.12 0"/>
+      <feBlend in2="bg" result="shadow"/>
+      <feBlend in="SourceGraphic" in2="shadow" result="shape"/>
+    </filter>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
+      <path d="M1 1 6 4 1 7" stroke="#9AA8C8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="660" rx="28" fill="url(#canvas)"/>
+  <circle cx="1100" cy="90" r="130" fill="white" fill-opacity=".32"/>
+  <circle cx="92" cy="570" r="120" fill="white" fill-opacity=".3"/>
+  <text x="600" y="57" text-anchor="middle" fill="#34415B" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700" letter-spacing="1.6">ВАША ЛИЧНАЯ СИСТЕМА АКТИВНОСТИ</text>
+
+  <!-- Connection paths -->
+  <path d="M414 205 C480 205 487 280 536 293" stroke="#96A5CD" stroke-width="2" stroke-dasharray="5 7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M414 438 C478 438 487 365 536 352" stroke="#96A5CD" stroke-width="2" stroke-dasharray="5 7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M786 293 C835 280 842 205 906 205" stroke="#B7C0D3" stroke-width="2" stroke-dasharray="5 7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M786 352 C835 365 842 438 906 438" stroke="#B7C0D3" stroke-width="2" stroke-dasharray="5 7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+  <!-- Available clients -->
+  <g filter="url(#shadow)">
+    <rect x="74" y="137" width="340" height="136" rx="18" fill="white"/>
+    <rect x="96" y="159" width="48" height="48" rx="14" fill="#EFF2FF"/>
+    <rect x="106" y="169" width="28" height="21" rx="3" stroke="#6479E8" stroke-width="2"/>
+    <path d="M113 197h14m-7-7v7" stroke="#6479E8" stroke-width="2" stroke-linecap="round"/>
+    <text x="158" y="180" fill="#303D56" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="700">Веб-интерфейс</text>
+    <text x="158" y="202" fill="#7E899A" font-family="Inter,Segoe UI,sans-serif" font-size="12">История активности и управление</text>
+    <rect x="158" y="222" width="92" height="25" rx="12.5" fill="#E7F6F0"/>
+    <circle cx="173" cy="234.5" r="4" fill="#45A987"/>
+    <text x="184" y="239" fill="#39876E" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="600">ДОСТУПЕН</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="74" y="370" width="340" height="136" rx="18" fill="white"/>
+    <rect x="96" y="392" width="48" height="48" rx="14" fill="#EEF7F4"/>
+    <rect x="107" y="402" width="26" height="29" rx="4" stroke="#4DAA91" stroke-width="2"/>
+    <path d="M113 409h14m-14 6h14m-14 6h9" stroke="#4DAA91" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="158" y="413" fill="#303D56" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="700">Windows-агент</text>
+    <text x="158" y="435" fill="#7E899A" font-family="Inter,Segoe UI,sans-serif" font-size="12">Сбор активности приложений</text>
+    <rect x="158" y="455" width="92" height="25" rx="12.5" fill="#E7F6F0"/>
+    <circle cx="173" cy="467.5" r="4" fill="#45A987"/>
+    <text x="184" y="472" fill="#39876E" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="600">ДОСТУПЕН</text>
+  </g>
+
+  <!-- Gaze server -->
+  <g filter="url(#shadow)">
+    <rect x="536" y="220" width="250" height="205" rx="24" fill="white"/>
+    <rect x="624" y="247" width="74" height="74" rx="22" fill="url(#gaze)"/>
+    <path d="M640 284c9-16 25-16 42 0-17 16-33 16-42 0Z" stroke="white" stroke-width="2.5"/>
+    <circle cx="661" cy="284" r="5" fill="white"/>
+    <text x="661" y="353" text-anchor="middle" fill="#26344D" font-family="Inter,Segoe UI,sans-serif" font-size="25" font-weight="750">Gaze</text>
+    <text x="661" y="377" text-anchor="middle" fill="#778294" font-family="Inter,Segoe UI,sans-serif" font-size="12">ВАШ СЕРВЕР</text>
+    <rect x="579" y="393" width="164" height="1" fill="#E9EDF2"/>
+    <text x="661" y="412" text-anchor="middle" fill="#8B95A4" font-family="Inter,Segoe UI,sans-serif" font-size="11">API · учётная запись · история</text>
+  </g>
+
+  <!-- Planned clients -->
+  <g opacity=".88">
+    <rect x="906" y="137" width="220" height="136" rx="18" fill="#FFFFFF" fill-opacity=".72" stroke="#D7DDE8" stroke-dasharray="5 5"/>
+    <rect x="927" y="159" width="44" height="44" rx="13" fill="#F2F4F8"/>
+    <rect x="940" y="166" width="18" height="30" rx="5" stroke="#8A96AA" stroke-width="1.8"/>
+    <circle cx="949" cy="191" r="1.5" fill="#8A96AA"/>
+    <text x="985" y="178" fill="#39465F" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="700">Android</text>
+    <text x="985" y="198" fill="#8590A0" font-family="Inter,Segoe UI,sans-serif" font-size="11">Приложение</text>
+    <rect x="927" y="222" width="112" height="24" rx="12" fill="#F0F2F6"/>
+    <text x="942" y="238" fill="#737F91" font-family="Inter,Segoe UI,sans-serif" font-size="10" font-weight="600">В ПЛАНАХ</text>
+  </g>
+  <g opacity=".88">
+    <rect x="906" y="370" width="220" height="136" rx="18" fill="#FFFFFF" fill-opacity=".72" stroke="#D7DDE8" stroke-dasharray="5 5"/>
+    <rect x="927" y="392" width="44" height="44" rx="13" fill="#F2F4F8"/>
+    <path d="M938 402h22v18h-22zM942 425h14m-7-5v5" stroke="#8A96AA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="985" y="410" fill="#39465F" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700">Расширение</text>
+    <text x="985" y="430" fill="#8590A0" font-family="Inter,Segoe UI,sans-serif" font-size="11">для браузера</text>
+    <rect x="927" y="455" width="112" height="24" rx="12" fill="#F0F2F6"/>
+    <text x="942" y="471" fill="#737F91" font-family="Inter,Segoe UI,sans-serif" font-size="10" font-weight="600">В ПЛАНАХ</text>
+  </g>
+
+  <rect x="471" y="546" width="258" height="43" rx="21.5" fill="#FFFFFF" fill-opacity=".77"/>
+  <circle cx="496" cy="567.5" r="5" fill="#59B59D"/>
+  <text x="512" y="572" fill="#637087" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="600">Данные остаются на вашем сервере</text>
+</svg>
